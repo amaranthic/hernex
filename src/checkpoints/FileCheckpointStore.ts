@@ -6,20 +6,16 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { lstat, readFile, unlink } from "node:fs/promises";
+import { withFileLock } from "../storage/lock.js";
+import { withWorkspaceFileLock } from "../storage/workspaceLock.js";
 import path from "node:path";
+import { resolvePathWithinWorkspace } from "../tools/internal/pathGuard.js";
 import {
   HernexCheckpointConflictError,
   HernexCheckpointRestoreError,
   HernexStoreError,
 } from "../errors.js";
 import { atomicWriteFile } from "../storage/atomicFile.js";
-import {
-  resolveHomeDirectory,
-  type ResolveHomeDirectoryOptions,
-} from "../storage/homeDirectory.js";
-import { withFileLock } from "../storage/lock.js";
-import { withWorkspaceFileLock } from "../storage/workspaceLock.js";
-import { resolvePathWithinWorkspace } from "../tools/internal/pathGuard.js";
 import type {
   CheckpointFileRecord,
   CheckpointRecord,
@@ -47,6 +43,9 @@ interface CheckpointManifestEnvelope {
 /**
  * FileCheckpointStore provides persistent content-addressed checkpointing
  * and rollback verification across thread-scoped workspace files.
+ *
+ * @param options - Must provide `home` as the absolute path where threads and checkpoints
+ *   will be stored. Required when persistence is needed; throws if omitted.
  */
 export class FileCheckpointStore implements CheckpointStore {
   private readonly rootDir: string;
@@ -54,10 +53,17 @@ export class FileCheckpointStore implements CheckpointStore {
   /**
    * Initializes a new FileCheckpointStore instance.
    *
-   * @param options - Storage options including custom home directory.
+   * @param options - Must provide `home` as the absolute path where threads and checkpoints
+   *   will be stored. Required.
    */
-  public constructor(options?: ResolveHomeDirectoryOptions) {
-    this.rootDir = resolveHomeDirectory(options);
+  public constructor(options?: { home: string } | undefined) {
+    if (!options?.home || options.home.trim().length === 0) {
+      throw new Error(
+        "FileCheckpointStore: `home` is required. Pass { home: '/path/to/storage' } " +
+        "when constructing the store, or pass `home` on AgentEngine config.",
+      );
+    }
+    this.rootDir = path.resolve(options.home.trim());
   }
 
   /**

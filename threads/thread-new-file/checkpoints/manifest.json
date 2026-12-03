@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "checkpoints": [
+    {
+      "id": "64179ceb-eaff-437e-b40d-953402c3ca7f",
+      "sequence": 1,
+      "threadId": "thread-new-file",
+      "turnIndex": 1,
+      "label": "Before create",
+      "source": "manual",
+      "timestamp": 1796279560526,
+      "files": [
+        {
+          "relativePath": "generated.txt",
+          "beforeHash": null,
+          "afterHash": "49874f6507ebc61e2d9de21cfd35e6bced2783c4b1519e1a8c4b297f2fb51b61"
+        }
+      ]
+    }
+  ]
+}

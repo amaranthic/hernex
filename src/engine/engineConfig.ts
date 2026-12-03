@@ -111,6 +111,15 @@ export interface AgentEngineConfig {
   readonly hooks?: AgentHooks | undefined;
 
   /**
+   * Optional root directory path for persistent thread and checkpoint storage.
+   * If provided, Hernex internally creates FileThreadStore and FileCheckpointStore
+   * under this single root. Threads and checkpoints share the same folder.
+   * If null/undefined, engine runs in-memory only (no disk persistence).
+   * Requires `home` when `persist: true` or `checkpoint: true`.
+   */
+  readonly home?: string | undefined;
+
+  /**
    * Optional top-level reasoning/thinking effort level for the model.
    * Controls how much reasoning the model performs before generating a response.
    */

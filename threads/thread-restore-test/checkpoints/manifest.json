@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "checkpoints": [
+    {
+      "id": "3a298066-004c-4b3a-9f3d-9eb6ccc29dbd",
+      "sequence": 1,
+      "threadId": "thread-restore-test",
+      "turnIndex": 1,
+      "label": "Config snapshot",
+      "source": "manual",
+      "timestamp": 1796279560559,
+      "files": [
+        {
+          "relativePath": "config.json",
+          "beforeHash": "c3aa9744214caf6eb993d6f88f3f1dda3e4e60d59f712b6463c4ce2c4b00dfa1",
+          "afterHash": "0899eaeee76dcfdd3c97f3afd61ce31158e7b795a26f1568d83727897e6cee85"
+        }
+      ]
+    }
+  ]
+}

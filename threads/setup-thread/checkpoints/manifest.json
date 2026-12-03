@@ -1,0 +1,22 @@
+{
+  "version": 2,
+  "checkpoints": [
+    {
+      "id": "1c7be4fe-28c8-4ec4-aac6-6473cc8902ff",
+      "sequence": 1,
+      "threadId": "setup-thread",
+      "label": "writeFile: concurrent_edit.txt",
+      "source": {
+        "toolName": "writeFile"
+      },
+      "timestamp": 1796279558172,
+      "files": [
+        {
+          "relativePath": "concurrent_edit.txt",
+          "beforeHash": null,
+          "afterHash": "1860a0b2e90a1f2f65a7b73eb7b6cd765e551d4041df416edda8655197edb866"
+        }
+      ]
+    }
+  ]
+}

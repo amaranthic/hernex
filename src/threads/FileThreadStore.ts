@@ -10,10 +10,6 @@ import path from "node:path";
 import type { StepTokenUsage } from "../events/stepEvents.js";
 import type { ModelMessage } from "../model/types.js";
 import { atomicWriteFile } from "../storage/atomicFile.js";
-import {
-  resolveHomeDirectory,
-  type ResolveHomeDirectoryOptions,
-} from "../storage/homeDirectory.js";
 import { appendJsonl, readJsonl, writeJsonl } from "../storage/jsonl.js";
 import { withFileLock } from "../storage/lock.js";
 import { runTranscriptMigrationPipeline } from "./transcriptMigration.js";
@@ -34,6 +30,9 @@ const THREAD_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 /**
  * File-backed ThreadStore implementation managing thread directories,
  * metadata snapshots, and append-only transcripts.
+ *
+ * @param options - Must provide `home` as the absolute path where threads will be stored.
+ *   Required when persistence is needed; throws if omitted.
  */
 export class FileThreadStore implements ThreadStore {
   private readonly rootDir: string;
@@ -41,10 +40,17 @@ export class FileThreadStore implements ThreadStore {
   /**
    * Initializes a new FileThreadStore instance.
    *
-   * @param options - Optional configuration options including custom home directory.
+   * @param options - Must provide `home` as the absolute path where threads will be stored.
+   *   Required.
    */
-  public constructor(options?: ResolveHomeDirectoryOptions) {
-    this.rootDir = resolveHomeDirectory(options);
+  public constructor(options?: { home: string } | undefined) {
+    if (!options?.home || options.home.trim().length === 0) {
+      throw new Error(
+        "FileThreadStore: `home` is required. Pass { home: '/path/to/storage' } " +
+        "when constructing the store, or pass `home` on AgentEngine config.",
+      );
+    }
+    this.rootDir = path.resolve(options.home.trim());
   }
 
   /**

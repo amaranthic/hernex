@@ -35,7 +35,7 @@ describe("ThreadStore implementations", () => {
 
   describe("FileThreadStore Contract", () => {
     it("creates, retrieves, updates, and deletes threads", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
 
       const thread = await store.createThread({
         title: "Thread Alpha",
@@ -86,7 +86,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("appends transcript entries, tracks sequence, and reconstructs model messages", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
 
       const thread = await store.createThread({
         workingDirectory: "/workspace/transcript",
@@ -133,7 +133,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("tracks turnCount, status, lastUserPromptPreview, and usage across lifecycle entries", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
 
       const thread = await store.createThread({
         workingDirectory: "/workspace/lifecycle",
@@ -207,7 +207,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("rejects unsafe thread IDs across all public methods", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
       const unsafeIds = [
         "../escaped_id",
         "sub/dir/id",
@@ -242,7 +242,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("rejects duplicate thread IDs on creation rather than overwriting", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
       const customId = "thread-alpha-123";
 
       const created = await store.createThread({
@@ -262,7 +262,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("places per-thread locks outside the thread directory", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
       const thread = await store.createThread({
         workingDirectory: "/workspace/locktest",
       });
@@ -299,7 +299,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("handles concurrent transcript appends under lock while preserving sequence integrity", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
       const thread = await store.createThread({
         workingDirectory: "/workspace/concurrent",
       });
@@ -324,7 +324,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("reconstructs AI SDK v7 role: tool messages from persisted toolResult entries", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
       const thread = await store.createThread({
         workingDirectory: "/workspace/tool-reconstruction",
       });
@@ -449,7 +449,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("excludes uncommitted and failed/vetoed turn residue on replay while preserving committed turns", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
       const thread = await store.createThread({
         workingDirectory: "/workspace/residue-exclusion",
       });
@@ -564,7 +564,7 @@ describe("ThreadStore implementations", () => {
     });
 
     it("lazily migrates unversioned or v1 transcript entries to CURRENT_TRANSCRIPT_VERSION upon thread read and rewrites to disk under lock", async () => {
-      const store = new FileThreadStore({ homeDirectory: testHome });
+      const store = new FileThreadStore({ home: testHome });
       const thread = await store.createThread({
         workingDirectory: "/workspace/migration-test",
       });

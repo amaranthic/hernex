@@ -32,7 +32,7 @@ describe("FileCheckpointStore", () => {
     mkdirSync(testHome, { recursive: true });
     mkdirSync(workspaceDir, { recursive: true });
 
-    store = new FileCheckpointStore({ homeDirectory: testHome });
+    store = new FileCheckpointStore({ home: testHome });
   });
 
   afterEach(() => {

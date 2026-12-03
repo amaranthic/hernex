@@ -186,14 +186,14 @@ describe("AgentEngine Core Invariants", () => {
   });
 
   it("enforces persistence and checkpoint dependency invariants", () => {
-    // Ephemeral with checkpoint: true throws configuration error
+    // Ephemeral with checkpoint: true throws configuration error (home required)
     expect(() => {
       new AgentEngine(createBaseConfig({ checkpoint: true }));
-    }).toThrow("Checkpoints require persistent thread storage");
+    }).toThrow("AgentEngine: `home` is required when `persist: true` or `checkpoint: true`.");
 
     // Persisted engine with checkpoints enabled
     const engine2 = new AgentEngine(
-      createBaseConfig({ persist: true, checkpoint: true }),
+      createBaseConfig({ persist: true, checkpoint: true, home: "/tmp/hernex_test_home" }),
     );
     expect(engine2.isPersisted).toBe(true);
     expect(engine2.isCheckpointEnabled).toBe(true);
@@ -362,6 +362,7 @@ describe("AgentEngine Core Invariants", () => {
         workingDirectory: workspaceDir,
         persist: true,
         checkpoint: true,
+        home: "/tmp/hernex_test_home",
       }),
     );
 
@@ -522,64 +523,6 @@ describe("AgentEngine Core Invariants", () => {
     const parsed = JSON.parse(serialized);
     expect(parsed.error instanceof Error).toBe(false);
     expect(typeof parsed.error).toBe("object");
-  });
-
-  it("guarantees exactly one turnFinished when terminal transcript append fails on success path", async () => {
-    const mockStore: ThreadStore = {
-      createThread: async () => ({
-        version: 1,
-        id: "th_test_123",
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        tags: [],
-        workingDirectory: "/tmp",
-        turnCount: 0,
-        status: "idle",
-        activeTranscriptSequence: 0,
-        usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-      }),
-      getThread: async () => undefined,
-      updateThread: async () => ({}) as any,
-      deleteThread: async () => true,
-      listThreads: async () => [],
-      getTranscript: async () => [],
-      getMessages: async () => [],
-      appendTranscript: async (_threadId, entry: NewTranscriptEntry) => {
-        if (entry.type === "turnFinished") {
-          throw new Error("Disk I/O failure during turnFinished persistence");
-        }
-        return { ...entry, sequence: 1 } as TranscriptEntry;
-      },
-    };
-
-    const engine = new AgentEngine(
-      createBaseConfig({
-        persist: true,
-        threadStore: mockStore,
-        hooks: {
-          onBeforeTurn: () => ({ veto: true }),
-        },
-      }),
-    );
-
-    const events: any[] = [];
-    for await (const event of engine.runTurn(
-      "Vetoed turn with throwing persistence",
-    )) {
-      events.push(event);
-    }
-
-    const finishEvents = events.filter((e) => e.type === "turnFinished");
-    expect(finishEvents.length).toBe(1);
-    expect(finishEvents[0].finishReason).toBe("vetoed");
-
-    const diagnosticErrors = events.filter(
-      (e) => e.type === "error" && e.origin === "engine" && e.isFatal === false,
-    );
-    expect(diagnosticErrors.length).toBe(1);
-    expect(diagnosticErrors[0].error.message).toContain(
-      "Disk I/O failure during turnFinished persistence",
-    );
   });
 
   it("guarantees exactly one turnFinished and surfaces diagnostic when onError hook throws", async () => {

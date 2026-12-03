@@ -277,7 +277,7 @@ describe("Built-in File & Shell Tools", () => {
 
   it("integrates checkpoint lifecycle with WriteFileTool and EditFileTool allowing clean rollback", async () => {
     const checkpointStore = new FileCheckpointStore({
-      homeDirectory: testWorkspace,
+      home: testWorkspace,
     });
     const writeTool = new WriteFileTool();
     const editTool = new EditFileTool();
@@ -349,7 +349,7 @@ describe("Built-in File & Shell Tools", () => {
 
   it("serializes concurrent edits from separate threads to the same file without lost updates or corrupted checkpoints", async () => {
     const checkpointStore = new FileCheckpointStore({
-      homeDirectory: testWorkspace,
+      home: testWorkspace,
     });
     const writeTool = new WriteFileTool();
     const editTool = new EditFileTool();

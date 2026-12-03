@@ -54,33 +54,42 @@ export class AgentEngine {
     this.conversationMessages = initialMessages ? [...initialMessages] : [];
     this.turnCounter = initialTurnCount ?? 0;
 
-    // Evaluate persistence: default is false (ephemeral) unless explicitly set or store provided
-    this.isPersistActive = Boolean(
-      config.persist ?? Boolean(config.threadStore),
-    );
+    // Resolve home directory — single source of truth for thread + checkpoint storage
+    let resolvedHome: string | undefined;
+    if (config.home && config.home.trim().length > 0) {
+      resolvedHome = config.home;
+    }
 
-    // Enforce invariant: checkpoints require persistent thread storage
-    if (config.checkpoint && !this.isPersistActive) {
+    // Enforce: persist/checkpoint require a home directory
+    const homeProvided = typeof resolvedHome === "string";
+    const persistEnabled = Boolean(config.persist);
+    const checkpointEnabled = Boolean(config.checkpoint);
+
+    if (
+      (persistEnabled || checkpointEnabled) &&
+      !homeProvided
+    ) {
       throw new Error(
-        "Checkpoints require persistent thread storage (`persist: true` or `threadStore`). Checkpointing cannot be enabled for ephemeral threads.",
+        "AgentEngine: `home` is required when `persist: true` or `checkpoint: true`. " +
+        "Pass `home: '/path/to/storage'` to enable persistent threads and checkpoints.",
       );
     }
 
-    // Resolve checkpoint active state
+    // Resolve persistence state
+    this.isPersistActive = persistEnabled && homeProvided;
     this.isCheckpointActive =
-      this.isPersistActive &&
-      Boolean(config.checkpoint ?? Boolean(config.checkpointStore));
+      this.isPersistActive && checkpointEnabled;
 
-    // Resolve stores according to persistence flags
+    // Resolve thread store from home
     if (this.isPersistActive) {
-      this.resolvedThreadStore = config.threadStore ?? new FileThreadStore();
+      this.resolvedThreadStore = new FileThreadStore({ home: resolvedHome! });
     } else {
       this.resolvedThreadStore = undefined;
     }
 
+    // Resolve checkpoint store from home
     if (this.isCheckpointActive) {
-      this.resolvedCheckpointStore =
-        config.checkpointStore ?? new FileCheckpointStore();
+      this.resolvedCheckpointStore = new FileCheckpointStore({ home: resolvedHome! });
     } else {
       this.resolvedCheckpointStore = undefined;
     }

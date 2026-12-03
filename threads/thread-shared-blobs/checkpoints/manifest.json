@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "checkpoints": [
+    {
+      "id": "1638e692-77d9-4c47-909f-1d86fd362cdc",
+      "sequence": 2,
+      "threadId": "thread-shared-blobs",
+      "turnIndex": 1,
+      "label": "Doc 2",
+      "source": "manual",
+      "timestamp": 1796279560613,
+      "files": [
+        {
+          "relativePath": "doc2.txt",
+          "beforeHash": "cfaf3fbeb587f56fdca0707122efe34bba356946c07f39e9584c22e43dc586da",
+          "afterHash": "94b7d3a61e02c5bfccde5f860a2debe24a6221470c97eac806243f56b6c54f2f"
+        }
+      ]
+    }
+  ]
+}
