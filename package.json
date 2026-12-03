@@ -25,8 +25,9 @@
     "access": "public"
   },
   "scripts": {
-    "build": "tsc",
-    "typecheck": "tsc --project tsconfig.test.json",
+    "build": "bun build src/index.ts src/ai.ts --outdir dist --target node --sourcemap",
+    "check": "bun check",
+    "fmt": "bun fmt",
     "test": "bun test",
     "clean": "rm -rf dist",
     "prepublishOnly": "bun run build"
@@ -66,7 +67,6 @@
   "devDependencies": {
     "@types/bun": "^1.4.3",
     "@types/node": "26.6.5",
-    "@types/turndown": "5.0.6",
-    "typescript": "7.0.2"
+    "@types/turndown": "5.0.6"
   }
 }

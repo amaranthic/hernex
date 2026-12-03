@@ -75,7 +75,8 @@ To maintain high velocity, clean maintenance, and deep test coverage:
 - **Package Management**: Use `npm` for package installation and lockfile updates.
 - **Execution & Testing**: Use `bun` for script execution, typechecks, and tests:
   ```bash
-  bun run typecheck
+  bun run check
+  bun run fmt --check
   bun test
   bun run build
   ```
