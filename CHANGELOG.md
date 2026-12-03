@@ -6,6 +6,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.9.0] - 2026-12-03
+
+### Summary
+
+Version `0.9.0` consolidates Hernex's persistent storage configuration into a single `home` parameter on `AgentEngine`, replacing the scattered approach using `process.env.HERNEX_HOME` and separate `homeDirectory` options on `FileThreadStore`/`FileCheckpointStore`.
+
+- **Single `home` parameter**: One parameter replaces env var + separate options; threads and checkpoints always share one folder
+- **No hidden defaults**: Removed `~/.greg` fallback and `HERNEX_HOME` env var dependency
+- **Explicit requirement**: `persist: true` or `checkpoint: true` without `home` throws clear error
+- **Predictable storage**: `home: '/path/to/storage'` creates both `FileThreadStore` and `FileCheckpointStore` under the same root
+
+### Breaking Changes
+
+- `FileThreadStore` and `FileCheckpointStore` now require explicit `home` parameter (no more `homeDirectory` or `~/.greg` fallback)
+- `AgentEngine` now requires `home` when `persist: true` or `checkpoint: true`
+- `process.env.HERNEX_HOME` no longer read at runtime; use `home` config instead
+
+### Changed
+
+- `package.json` version bumped to `0.9.0`
+- Tooling migrated: `bun fmt`, `bun check`, `bun build` replace `tsc`/`prettier`
+- `package-lock.json` → `bun.lock` lockfile migration
+- `src/engine/engineConfig.ts`: Added `home?: string` to `AgentEngineConfig`
+- `src/engine/AgentEngine.ts`: Constructor resolves `home` as single source of truth
+- `src/threads/FileThreadStore.ts`: Simplified constructor; accepts `{ home }` only
+- `src/checkpoints/FileCheckpointStore.ts`: Same simplification as `FileThreadStore.ts`
+- Tests updated across `tests/` to pass `home` parameter
+
+---
+
 ## [0.8.0] - 2026-11-17
 
 ### Summary
