@@ -362,7 +362,7 @@ describe("AgentEngine Core Invariants", () => {
         workingDirectory: workspaceDir,
         persist: true,
         checkpoint: true,
-        home: "/tmp/hernex_test_home",
+        home: path.join(tmpdir(), "hernex_test_home"),
       }),
     );
 
