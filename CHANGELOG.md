@@ -6,7 +6,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [0.9.0] - 2026-12-03
+## [0.9.2] - 2026-12-05
+
+### Summary
+
+Version `0.9.2` upgrades all Vercel AI SDK provider packages and the core `ai` library to their latest stable releases, plus updates Bun and Node type definitions. All dependencies are pinned to exact versions for deterministic installs.
+
+### Changed
+
+- `package.json` version bumped to `0.9.2`
+- `@ai-sdk/alibaba`: `2.0.73` → `2.0.99`
+- `@ai-sdk/anthropic`: `4.0.85` → `4.0.115`
+- `@ai-sdk/cohere`: `4.0.66` → `4.0.91`
+- `@ai-sdk/deepseek`: `3.0.70` → `3.0.94`
+- `@ai-sdk/gateway`: `4.0.121` → `4.0.163`
+- `@ai-sdk/google`: `4.0.102` → `4.0.133`
+- `@ai-sdk/groq`: `4.0.67` → `4.0.91`
+- `@ai-sdk/mistral`: `4.0.69` → `4.0.95`
+- `@ai-sdk/openai`: `4.0.99` → `4.0.130`
+- `@ai-sdk/openai-compatible`: `3.0.75` → `3.0.100`
+- `@ai-sdk/togetherai`: `3.0.76` → `3.0.103`
+- `@ai-sdk/xai`: `5.0.27` → `5.0.57`
+- `ai` (core): `7.0.148` → `7.1.1`
+- `vscode-jsonrpc`: `10.0.0` → `10.0.2`
+- `@types/bun`: `1.4.3` → `1.4.5`
+- `@types/node`: `26.6.5` → `26.6.11`
+- All dependencies pinned to exact versions (no semver ranges)
+
+### Notable upstream changes
+
+- Providers now report `finishReason === 'interrupted'` on clean stream endings (hernex already supports this via `TurnFinishReason`)
+- Async credential callbacks and promise-based API keys across providers
+- Shared model capability catalogs with per-model-ID lookup functions
+- Gateway Parallel Search schema changes (not used by hernex's DuckDuckGo-based `WebSearchTool`)
+
+---
 
 ### Summary
 
