@@ -6,6 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.9.3] - 2026-12-06
+
+### Summary
+
+Version `0.9.3` adds `InfoTool`, a new read-only built-in tool that reports minimal, high-signal environment facts to the agent: git working-tree status, local date and time, operating system platform and architecture, and the interactive shell. No arguments required; no data dump.
+
+### Added
+
+- `InfoTool` (`toolName = "info"`) — returns four fields: `gitStatus` (`clean` / `modified` / `untracked` / `notGitRepo`), `localDateTime` (locale-formatted date+time), `platform` (`<os> <arch>` e.g. `linux x64`), `shell` (basename of `$SHELL`, fallback `"unknown"`)
+- `infoInputSchema` (`z.object({})`) — zero required input parameters
+- `infoDescription` system prompt string describing the four fields
+- `InfoOutput` type export
+- Registered as the 10th default built-in tool in `ToolRegistry`
+
+---
+
 ## [0.9.2] - 2026-12-05
 
 ### Summary
