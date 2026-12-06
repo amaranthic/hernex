@@ -10,6 +10,7 @@ import { BashTool } from "./BashTool.js";
 import { EditFileTool } from "./EditFileTool.js";
 import { GlobTool } from "./GlobTool.js";
 import { GrepTool } from "./GrepTool.js";
+import { InfoTool } from "./InfoTool.js";
 import { ReadFileTool } from "./ReadFileTool.js";
 import { TaskManagerTool } from "./TaskManagerTool.js";
 import { WebFetchTool } from "./WebFetchTool.js";
@@ -145,6 +146,7 @@ export class ToolRegistry {
     this.register(new TaskManagerTool());
     this.register(new GlobTool());
     this.register(new GrepTool());
+    this.register(new InfoTool());
     this.register(new WebFetchTool());
     this.register(new WebSearchTool());
   }

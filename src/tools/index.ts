@@ -15,6 +15,7 @@ export * from "./TaskManagerTool.js";
 export * from "../tasks/index.js";
 export * from "./GlobTool.js";
 export * from "./GrepTool.js";
+export * from "./InfoTool.js";
 export * from "./WebFetchTool.js";
 export * from "./WebSearchTool.js";
 export {

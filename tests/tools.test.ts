@@ -16,6 +16,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { execSync } from "node:child_process";
 import { z } from "zod";
 import { FileCheckpointStore } from "../src/index.js";
 import { AsyncEventQueue } from "../src/engine/eventQueue.js";
@@ -27,6 +28,7 @@ import {
   EditFileTool,
   GlobTool,
   GrepTool,
+  InfoTool,
   ReadFileTool,
   TaskManager,
   TaskManagerTool,
@@ -42,11 +44,11 @@ import {
 } from "../src/tools/index.js";
 
 describe("ToolRegistry", () => {
-  it("registers all 9 default tools when includeDefaults is true", () => {
+  it("registers all 10 default tools when includeDefaults is true", () => {
     const registry = new ToolRegistry();
     const list = registry.list();
 
-    expect(list.length).toBe(9);
+    expect(list.length).toBe(10);
     expect(registry.has("readFile")).toBe(true);
     expect(registry.has("writeFile")).toBe(true);
     expect(registry.has("editFile")).toBe(true);
@@ -56,7 +58,8 @@ describe("ToolRegistry", () => {
     expect(registry.has("grep")).toBe(true);
     expect(registry.has("webFetch")).toBe(true);
     expect(registry.has("webSearch")).toBe(true);
-    expect(registry.list().length).toBe(9);
+    expect(registry.has("info")).toBe(true);
+    expect(registry.list().length).toBe(10);
 
     // Verify tool prompt descriptions match actual capabilities (F-005)
     const taskManagerTool = registry.resolve("taskManager")!;
@@ -629,6 +632,90 @@ describe("Built-in File & Shell Tools", () => {
         context,
       ),
     ).rejects.toThrow("Target directoryPath is a file");
+  });
+
+  describe("InfoTool", () => {
+    it("reports git status as notGitRepo outside a git repo", async () => {
+      const tool = new InfoTool();
+      const context = {
+        threadId: "t1",
+        toolCallId: "c1",
+        workingDirectory: testWorkspace,
+      };
+
+      const result = await tool.execute({}, context);
+
+      expect(result.gitStatus).toBe("notGitRepo");
+      expect(result.localDateTime).toBeDefined();
+      expect(typeof result.localDateTime).toBe("string");
+      expect(result.platform).toBeDefined();
+      expect(typeof result.platform).toBe("string");
+      expect(result.shell).toBeDefined();
+      expect(typeof result.shell).toBe("string");
+    });
+
+    it("reports git status as clean inside a git repo", async () => {
+      const tool = new InfoTool();
+      const context = {
+        threadId: "t1",
+        toolCallId: "c1",
+        workingDirectory: testWorkspace,
+      };
+
+      // Initialize a git repo and make an initial commit
+      execSync("git init", {
+        cwd: testWorkspace,
+        stdio: "pipe",
+      });
+      execSync("git config user.email test@test.com", {
+        cwd: testWorkspace,
+        stdio: "pipe",
+      });
+      execSync("git config user.name Test", {
+        cwd: testWorkspace,
+        stdio: "pipe",
+      });
+      writeFileSync(join(testWorkspace, "initial.txt"), "hello", "utf-8");
+      execSync("git add initial.txt", { cwd: testWorkspace, stdio: "pipe" });
+      execSync('git commit -m "initial"', {
+        cwd: testWorkspace,
+        stdio: "pipe",
+      });
+
+      const result = await tool.execute({}, context);
+
+      expect(result.gitStatus).toBe("clean");
+    });
+
+    it("reports git status as modified after unstaged change", async () => {
+      const tool = new InfoTool();
+      const context = {
+        threadId: "t1",
+        toolCallId: "c1",
+        workingDirectory: testWorkspace,
+      };
+
+      execSync("git init", { cwd: testWorkspace, stdio: "pipe" });
+      execSync("git config user.email test@test.com", {
+        cwd: testWorkspace,
+        stdio: "pipe",
+      });
+      execSync("git config user.name Test", {
+        cwd: testWorkspace,
+        stdio: "pipe",
+      });
+      writeFileSync(join(testWorkspace, "initial.txt"), "hello", "utf-8");
+      execSync("git add initial.txt", { cwd: testWorkspace, stdio: "pipe" });
+      execSync('git commit -m "initial"', {
+        cwd: testWorkspace,
+        stdio: "pipe",
+      });
+      writeFileSync(join(testWorkspace, "initial.txt"), "world", "utf-8");
+
+      const result = await tool.execute({}, context);
+
+      expect(result.gitStatus).toBe("modified");
+    });
   });
 
   it("preserves literal regex substitution sequences in EditFileTool replacements", async () => {

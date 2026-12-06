@@ -96,3 +96,13 @@ export const lspDescription =
   "- 'line' and 'character' are 1-based (line 1, character 1 is the start of the file).\n" +
   "- Required for: 'hover', 'goToDefinition', 'goToImplementation', 'findReferences'.\n" +
   "- Optional and omitted for: 'diagnostics', 'documentSymbol', 'workspaceSymbol'.";
+
+/**
+ * System prompt description for InfoTool.
+ */
+export const infoDescription =
+  "Reports minimal, read-only environment facts for the agent: git working-tree " +
+  "status (clean / modified / untracked / notGitRepo), local date and time in the " +
+  "user's locale and timezone, operating system platform and architecture " +
+  "(e.g. linux x64, darwin arm64, win32 x64), and the interactive shell " +
+  "(basename of $SHELL). No arguments required.";
