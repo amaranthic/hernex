@@ -65,20 +65,16 @@ export class AgentEngine {
     const persistEnabled = Boolean(config.persist);
     const checkpointEnabled = Boolean(config.checkpoint);
 
-    if (
-      (persistEnabled || checkpointEnabled) &&
-      !homeProvided
-    ) {
+    if ((persistEnabled || checkpointEnabled) && !homeProvided) {
       throw new Error(
         "AgentEngine: `home` is required when `persist: true` or `checkpoint: true`. " +
-        "Pass `home: '/path/to/storage'` to enable persistent threads and checkpoints.",
+          "Pass `home: '/path/to/storage'` to enable persistent threads and checkpoints.",
       );
     }
 
     // Resolve persistence state
     this.isPersistActive = persistEnabled && homeProvided;
-    this.isCheckpointActive =
-      this.isPersistActive && checkpointEnabled;
+    this.isCheckpointActive = this.isPersistActive && checkpointEnabled;
 
     // Resolve thread store from home
     if (this.isPersistActive) {
@@ -89,7 +85,9 @@ export class AgentEngine {
 
     // Resolve checkpoint store from home
     if (this.isCheckpointActive) {
-      this.resolvedCheckpointStore = new FileCheckpointStore({ home: resolvedHome! });
+      this.resolvedCheckpointStore = new FileCheckpointStore({
+        home: resolvedHome!,
+      });
     } else {
       this.resolvedCheckpointStore = undefined;
     }

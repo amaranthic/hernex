@@ -60,7 +60,7 @@ export class FileCheckpointStore implements CheckpointStore {
     if (!options?.home || options.home.trim().length === 0) {
       throw new Error(
         "FileCheckpointStore: `home` is required. Pass { home: '/path/to/storage' } " +
-        "when constructing the store, or pass `home` on AgentEngine config.",
+          "when constructing the store, or pass `home` on AgentEngine config.",
       );
     }
     this.rootDir = path.resolve(options.home.trim());

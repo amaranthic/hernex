@@ -47,7 +47,7 @@ export class FileThreadStore implements ThreadStore {
     if (!options?.home || options.home.trim().length === 0) {
       throw new Error(
         "FileThreadStore: `home` is required. Pass { home: '/path/to/storage' } " +
-        "when constructing the store, or pass `home` on AgentEngine config.",
+          "when constructing the store, or pass `home` on AgentEngine config.",
       );
     }
     this.rootDir = path.resolve(options.home.trim());

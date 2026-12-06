@@ -189,11 +189,17 @@ describe("AgentEngine Core Invariants", () => {
     // Ephemeral with checkpoint: true throws configuration error (home required)
     expect(() => {
       new AgentEngine(createBaseConfig({ checkpoint: true }));
-    }).toThrow("AgentEngine: `home` is required when `persist: true` or `checkpoint: true`.");
+    }).toThrow(
+      "AgentEngine: `home` is required when `persist: true` or `checkpoint: true`.",
+    );
 
     // Persisted engine with checkpoints enabled
     const engine2 = new AgentEngine(
-      createBaseConfig({ persist: true, checkpoint: true, home: "/tmp/hernex_test_home" }),
+      createBaseConfig({
+        persist: true,
+        checkpoint: true,
+        home: "/tmp/hernex_test_home",
+      }),
     );
     expect(engine2.isPersisted).toBe(true);
     expect(engine2.isCheckpointEnabled).toBe(true);
