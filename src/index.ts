@@ -78,7 +78,6 @@ export {
   infoInputSchema,
   webFetchInputSchema,
   webSearchInputSchema,
-  lspInputSchema,
   readFileDescription,
   writeFileDescription,
   editFileDescription,
@@ -86,18 +85,9 @@ export {
   taskManagerDescription,
   webFetchDescription,
   webSearchDescription,
-  lspDescription,
   infoDescription,
   defaultRetentionTtlMs,
   defaultMaxRetainedTasks,
-  LspTool,
-  LspProcessPool,
-  LspDiagnosticSeverity,
-  formatDiagnostics,
-  formatHover,
-  formatLocations,
-  formatDocumentSymbols,
-  formatWorkspaceSymbols,
 } from "./tools/index.js";
 
 export type {
@@ -133,8 +123,24 @@ export type {
   DuckDuckGoSearchResult,
   SearchTimeFilter,
   SafeSearchLevel,
-  LspInput,
-  LspToolConfig,
+} from "./tools/index.js";
+
+// LSP Engine
+export { LspEngine } from "./lsp/LspEngine.js";
+export type {
+  LspEngineConfig,
+  HoverParams,
+  DefinitionParams,
+  ImplementationParams,
+  ReferencesParams,
+  DocumentSymbolParams,
+  WorkspaceSymbolParams,
+  DiagnosticsParams,
+  LspEngineResult,
+} from "./lsp/LspEngine.js";
+
+// LSP types, formatters, and pool (from lsp subsystem)
+export type {
   LspServerConfig,
   LspServersConfig,
   LspOperation,
@@ -142,7 +148,16 @@ export type {
   LspDiagnostic,
   LspDiagnosticSeverityValue,
   LspPoolResult,
-} from "./tools/index.js";
+} from "./lsp/index.js";
+
+export { LspDiagnosticSeverity } from "./lsp/index.js";
+export {
+  formatDiagnostics,
+  formatHover,
+  formatLocations,
+  formatDocumentSymbols,
+  formatWorkspaceSymbols,
+} from "./lsp/index.js";
 
 // Threads & Stores
 export {

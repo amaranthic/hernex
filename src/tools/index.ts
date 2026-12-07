@@ -27,5 +27,4 @@ export {
   unwrapDuckDuckGoUrl,
   convertSnippetToMarkdown,
 } from "./internal/duckDuckGo.js";
-export * from "./LspTool.js";
 export * from "../lsp/index.js";

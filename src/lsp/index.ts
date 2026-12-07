@@ -1,9 +1,8 @@
 /**
  * @fileoverview Public barrel for the `src/lsp/` subsystem.
  *
- * Re-exports everything that `LspTool` and external consumers need.
- * Internal implementation details (`LspClient`) are intentionally not
- * re-exported here.
+ * Exports the LspEngine (high-level API) and core types/formatters.
+ * Products (greg, etc.) build their own tools on top of LspEngine.
  *
  * @packageDocumentation
  */
@@ -20,6 +19,17 @@ export type {
 
 export { LspDiagnosticSeverity } from "./types.js";
 export { LspProcessPool } from "./LspProcessPool.js";
+export { LspEngine, type LspEngineConfig } from "./LspEngine.js";
+export type {
+  HoverParams,
+  DefinitionParams,
+  ImplementationParams,
+  ReferencesParams,
+  DocumentSymbolParams,
+  WorkspaceSymbolParams,
+  DiagnosticsParams,
+  LspEngineResult,
+} from "./LspEngine.js";
 export {
   formatDiagnostics,
   formatHover,

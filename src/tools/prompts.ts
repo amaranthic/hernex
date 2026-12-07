@@ -79,25 +79,6 @@ export const webSearchDescription =
   "and instant answer retrieval. Results are cached in memory for 15 minutes.";
 
 /**
- * System prompt description for LspTool.
- */
-export const lspDescription =
-  "Queries a Language Server Protocol (LSP) server for semantic code intelligence about a file. " +
-  "Uses a persistent in-memory process pool with lazy initialization and automatic idle shutdown.\n\n" +
-  "Available operations:\n" +
-  "  hover             — Type signature and documentation at a cursor position.\n" +
-  "  goToDefinition    — Source location(s) where a symbol is defined.\n" +
-  "  goToImplementation— Concrete implementation(s) of an interface or abstract member.\n" +
-  "  findReferences    — All sites that reference a symbol across the workspace.\n" +
-  "  documentSymbol    — Full symbol outline tree of a file (classes, functions, variables).\n" +
-  "  workspaceSymbol   — Search for symbols by name across the entire workspace.\n" +
-  "  diagnostics       — Compiler errors, warnings, and hints reported by the language server.\n\n" +
-  "Coordinate rules:\n" +
-  "- 'line' and 'character' are 1-based (line 1, character 1 is the start of the file).\n" +
-  "- Required for: 'hover', 'goToDefinition', 'goToImplementation', 'findReferences'.\n" +
-  "- Optional and omitted for: 'diagnostics', 'documentSymbol', 'workspaceSymbol'.";
-
-/**
  * System prompt description for InfoTool.
  */
 export const infoDescription =
