@@ -6,6 +6,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.9.4] - 2026-12-07
+
+### Summary
+
+Version `0.9.4` transforms the Language Server Protocol (LSP) subsystem from an `AgentTool` wrapper (`LspTool`) into a first-class `LspEngine` class exported directly from the `@amaranthic/hernex` root entry point. Products like greg now import `LspEngine` directly and build their own agent tools on top, rather than going through the tool registry. `LspTool` and all of its registry entries, prompt descriptions, and tests have been fully removed.
+
+### Added
+
+- `LspEngine` class (`src/lsp/LspEngine.ts`) — high-level async wrapper over `LspProcessPool` returning discriminated `{ ok: true; data; raw } | { ok: false; error }` results
+- `LspEngineConfig` — `{ servers, workingDirectory, timeoutMs? }` constructor config
+- Feature methods returning formatted Markdown strings: `hover`, `definition`, `implementation`, `references`, `documentSymbol`, `workspaceSymbol`, `diagnostics`
+- Raw methods returning untyped LSP data for custom formatting: `hoverRaw`, `definitionRaw`, `implementationRaw`, `referencesRaw`, `documentSymbolRaw`, `workspaceSymbolRaw`, `diagnosticsRaw`
+- Param types: `HoverParams`, `DefinitionParams`, `ImplementationParams`, `ReferencesParams`, `DocumentSymbolParams`, `WorkspaceSymbolParams`, `DiagnosticsParams` (all 1-based positions at the API boundary)
+- `LspEngineResult<T>` discriminated union type
+- Root-level exports: `LspEngine`, `LspEngineConfig`, all param types, `LspEngineResult`, `LspServerConfig`, `LspServersConfig`, `LspOperation`, `LspRequestOptions`, `LspDiagnostic`, `LspDiagnosticSeverityValue`, `LspPoolResult`, `LspDiagnosticSeverity`, and formatters `formatDiagnostics`, `formatHover`, `formatLocations`, `formatDocumentSymbols`, `formatWorkspaceSymbols`
+- `tests/lsp.test.ts` — LspEngine tests covering construction, initialize/shutdown, hover, hoverRaw, diagnostics, workspaceSymbol without filePath, no-server-extension error, and standalone formatter usage
+
+### Removed
+
+- `src/tools/LspTool.ts` — the `AgentTool` wrapper is deleted; LSP is no longer a tool
+- `lspInputSchema` and `LspTool` export from `src/tools/index.ts`
+- `lspDescription` constant from `src/tools/prompts.ts`
+- `LspTool`, `lspInputSchema`, `lspDescription`, `LspProcessPool`, `LspDiagnosticSeverity`, and `format*` exports removed from root `src/index.ts` (replaced by the LSP Engine block)
+- Entire `describe("LspTool")` block (~500 lines) removed from `tests/tools.test.ts`; default tool count assertion restored to 10
+
+### Breaking Changes
+
+- `LspTool` is no longer exported or available. Consumers must use `LspEngine` directly:
+  - **Before:** `import { LspTool } from "@amaranthic/hernex"; const tool = new LspTool({ servers: {...} });`
+  - **After:** `import { LspEngine, formatHover } from "@amaranthic/hernex"; const engine = new LspEngine({ servers: {...}, workingDirectory: "/path" }); await engine.initialize(); const result = await engine.hover({ filePath: "src/x.ts", line: 1, character: 1 });`
+- `LspEngine` uses 1-based `line`/`character` at the API boundary (converted to 0-based on the wire internally), matching standard editor conventions.
+- `workspaceSymbol` no longer requires a `filePath` — it accepts only `{ query? }` and operates workspace-wide.
+- `diagnostics` no longer requires `line`/`character` — it accepts only `{ filePath }`.
+
+### Files Changed
+
+- `src/lsp/LspEngine.ts` (new) — main engine class
+- `src/lsp/index.ts` — added `LspEngine` and config exports
+- `src/index.ts` — replaced LSP Tool block with LSP Engine block; re-added `FileThreadStore`
+- `src/tools/LspTool.ts` (deleted)
+- `src/tools/index.ts` — removed `LspTool` re-export
+- `src/tools/prompts.ts` — removed `lspDescription`
+- `tests/tools.test.ts` — removed LspTool tests
+- `tests/lsp.test.ts` (new) — LspEngine test suite
+- `package.json` — version `0.9.3` → `0.9.4`
+
+---
+
 ## [0.9.3] - 2026-12-06
 
 ### Summary
