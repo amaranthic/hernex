@@ -68,6 +68,8 @@ export {
   createWebFetchTool,
   WebSearchTool,
   createWebSearchTool,
+  WebSearchAccess,
+  createWebSearchAccess,
   readFileInputSchema,
   writeFileInputSchema,
   editFileInputSchema,
@@ -118,11 +120,14 @@ export type {
   WebSearchInput,
   WebSearchOutput,
   WebSearchToolOptions,
-  DuckDuckGoSearchResultItem,
-  DuckDuckGoInstantAnswer,
-  DuckDuckGoSearchResult,
+  WebSearchAccessOptions,
+  WebSearchFetch,
+  WebSearchProviderId,
+  WebSearchResultItem,
+  WebSearchInstantAnswer,
+  WebSearchQueryInput,
+  WebSearchQueryOutput,
   SearchTimeFilter,
-  SafeSearchLevel,
 } from "./tools/index.js";
 
 // LSP Engine

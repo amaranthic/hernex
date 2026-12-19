@@ -1,7 +1,8 @@
 /**
- * @fileoverview Built-in tool for web searching using a high-reliability native DuckDuckGo engine.
- * Converts snippets and instant answers into clean Markdown via Turndown, unwraps redirects,
- * supports pagination, SafeSearch, time ranges, domain filtering, and 15-minute response caching.
+ * @fileoverview Built-in tool for web searching backed by {@link WebSearchAccess}.
+ * Routes queries across configured keyed providers, a shuffled keyless MCP/API pool,
+ * and a balanced DuckDuckGo fallback while enforcing always-on SafeSearch, bounded
+ * LRU caching, and fail-soft Markdown formatting.
  * @packageDocumentation
  */
 
@@ -9,22 +10,18 @@ import { z } from "zod";
 import type { AgentTool } from "./AgentTool.js";
 import type { ToolExecutionContext } from "./ToolExecutionContext.js";
 import {
-  executeDuckDuckGoSearch,
-  type DuckDuckGoInstantAnswer,
-  type DuckDuckGoSearchResultItem,
-  type SafeSearchLevel,
+  createWebSearchAccess,
   type SearchTimeFilter,
-} from "./internal/duckDuckGo.js";
-import type { FetchFunction } from "./WebFetchTool.js";
+  type WebSearchAccess,
+  type WebSearchFetch,
+  type WebSearchInstantAnswer,
+  type WebSearchProviderId,
+  type WebSearchResultItem,
+} from "./internal/webSearchAccess.js";
 import { webSearchDescription } from "./prompts.js";
 
 /**
- * Default cache time-to-live in milliseconds (15 minutes).
- */
-const defaultCacheTtlMs = 15 * 60 * 1000;
-
-/**
- * Zod schema defining valid input parameters for WebSearchTool.
+ * Zod schema defining the uniform input contract shared across all search providers.
  */
 export const webSearchInputSchema = z.object({
   query: z
@@ -36,7 +33,6 @@ export const webSearchInputSchema = z.object({
     .int()
     .min(1)
     .max(25)
-    .default(10)
     .optional()
     .describe(
       "Maximum number of search results to return (1-25, default: 10).",
@@ -45,7 +41,6 @@ export const webSearchInputSchema = z.object({
     .number()
     .int()
     .min(0)
-    .default(0)
     .optional()
     .describe(
       "Pagination offset index for results (e.g. 0 for first page, 10 for second page).",
@@ -55,18 +50,6 @@ export const webSearchInputSchema = z.object({
     .optional()
     .describe(
       "Time range filter for results: 'day' (past 24h), 'week' (past 7 days), 'month', 'year', or 'all'.",
-    ),
-  safeSearch: z
-    .enum(["strict", "moderate", "off"])
-    .optional()
-    .describe(
-      "SafeSearch moderation filter level: 'strict', 'moderate' (default), or 'off'.",
-    ),
-  region: z
-    .string()
-    .optional()
-    .describe(
-      "Geographic region / country code for search results (e.g. 'us-en', 'uk-en', 'in-en', 'wt-wt').",
     ),
   allowedDomains: z
     .array(z.string())
@@ -81,12 +64,12 @@ export const webSearchInputSchema = z.object({
 });
 
 /**
- * Inferred input type for WebSearchTool parameters.
+ * Inferred input type for {@link WebSearchTool} parameters.
  */
 export type WebSearchInput = z.infer<typeof webSearchInputSchema>;
 
 /**
- * Structured output returned by WebSearchTool upon execution.
+ * Structured output returned by {@link WebSearchTool} upon execution.
  */
 export interface WebSearchOutput {
   /**
@@ -95,9 +78,14 @@ export interface WebSearchOutput {
   readonly query: string;
 
   /**
-   * Array of parsed organic search result items with clean canonical URLs.
+   * Provider that fulfilled the search request (omitted on fail-soft error).
    */
-  readonly results: readonly DuckDuckGoSearchResultItem[];
+  readonly provider?: WebSearchProviderId | undefined;
+
+  /**
+   * Normalized organic search result items with clean canonical URLs.
+   */
+  readonly results: readonly WebSearchResultItem[];
 
   /**
    * Total number of results returned in this response batch.
@@ -105,7 +93,7 @@ export interface WebSearchOutput {
   readonly totalResults: number;
 
   /**
-   * Current pagination offset.
+   * Current 0-based pagination offset.
    */
   readonly offset: number;
 
@@ -120,7 +108,7 @@ export interface WebSearchOutput {
   readonly hasNextPage: boolean;
 
   /**
-   * Whether this response was served from the in-memory cache.
+   * Whether this response was served from the in-memory LRU cache.
    */
   readonly cached: boolean;
 
@@ -130,9 +118,9 @@ export interface WebSearchOutput {
   readonly durationMs: number;
 
   /**
-   * Optional DuckDuckGo instant answer summary and Wikipedia abstract.
+   * Optional instant answer summary when returned by the DuckDuckGo fallback.
    */
-  readonly instantAnswer?: DuckDuckGoInstantAnswer | undefined;
+  readonly instantAnswer?: WebSearchInstantAnswer | undefined;
 
   /**
    * Clean Markdown representation of all search results and instant answers.
@@ -141,9 +129,14 @@ export interface WebSearchOutput {
 }
 
 /**
- * Configuration options for initializing a WebSearchTool instance.
+ * Configuration options for initializing a {@link WebSearchTool} instance.
  */
 export interface WebSearchToolOptions {
+  /**
+   * Optional pre-configured {@link WebSearchAccess} engine instance.
+   */
+  readonly access?: WebSearchAccess | undefined;
+
   /**
    * In-memory cache time-to-live in milliseconds. Defaults to 15 minutes.
    */
@@ -152,34 +145,110 @@ export interface WebSearchToolOptions {
   /**
    * Optional custom fetch implementation for testing or sandboxing.
    */
-  readonly customFetch?: FetchFunction | typeof fetch | undefined;
+  readonly customFetch?: WebSearchFetch | undefined;
 
   /**
-   * Whether to enable human-like timing jitter between queries. Defaults to true.
+   * Whether to enable human-like timing jitter before DuckDuckGo fallback requests.
+   * Defaults to true.
    */
   readonly enableJitter?: boolean | undefined;
+
+  /**
+   * Optional environment map supplying provider keys and pinning.
+   * Defaults to `process.env`.
+   */
+  readonly env?: Record<string, string | undefined> | undefined;
+
+  /**
+   * Optional diagnostic callback invoked on provider failover or ignored config.
+   */
+  readonly onWarning?: ((message: string) => void) | undefined;
 }
 
 /**
- * Cached search result record.
+ * Formats normalized search results and optional instant answers into clean Markdown.
+ *
+ * @param query - Original search query.
+ * @param provider - Provider that fulfilled the query.
+ * @param results - Normalized search result items.
+ * @param offset - Current 0-based offset.
+ * @param hasNextPage - Whether additional pages exist.
+ * @param nextOffset - Offset for the next page, if any.
+ * @param instantAnswer - Optional instant answer metadata.
+ * @returns Clean Markdown representation.
  */
-interface CachedSearchResult {
-  readonly output: Omit<WebSearchOutput, "cached" | "durationMs">;
-  readonly timestamp: number;
+function formatResultsMarkdown(
+  query: string,
+  provider: WebSearchProviderId,
+  results: readonly WebSearchResultItem[],
+  offset: number,
+  hasNextPage: boolean,
+  nextOffset: number | undefined,
+  instantAnswer?: WebSearchInstantAnswer,
+): string {
+  const lines: string[] = [`## Web Search Results for "${query}"`];
+  lines.push(
+    `_Provider: ${provider} | Showing ${results.length} result(s) starting at offset ${offset}_`,
+  );
+
+  if (instantAnswer?.abstract) {
+    lines.push("");
+    lines.push(`### Instant Answer: ${instantAnswer.heading ?? query}`);
+    lines.push(instantAnswer.abstract);
+    if (instantAnswer.sourceUrl) {
+      lines.push(
+        `_Source: [${instantAnswer.source ?? "Source"}](${instantAnswer.sourceUrl})_`,
+      );
+    }
+  }
+
+  if (results.length === 0) {
+    lines.push("");
+    lines.push(`_No matching web search results found for "${query}"._`);
+    return lines.join("\n").trim();
+  }
+
+  lines.push("");
+  for (let i = 0; i < results.length; i++) {
+    const item = results[i]!;
+    const rank = offset + i + 1;
+    const dateSuffix = item.publishedAt
+      ? ` (${item.publishedAt.slice(0, 10)})`
+      : "";
+    lines.push(`${rank}. **[${item.title}](${item.url})**${dateSuffix}`);
+    if (item.snippet) {
+      lines.push(`   ${item.snippet}`);
+    }
+    lines.push("");
+  }
+
+  if (hasNextPage && nextOffset !== undefined) {
+    lines.push(
+      `_More results available: call \`webSearch\` with \`offset: ${nextOffset}\`._`,
+    );
+  }
+
+  return lines.join("\n").trim();
 }
 
 /**
- * Built-in agent tool for searching the web via DuckDuckGo with automatic URL unwrapping,
- * HTML-to-Markdown conversion via Turndown, pagination, filtering, and caching.
+ * Built-in agent tool for searching the web via {@link WebSearchAccess} with
+ * multi-provider failover, always-on SafeSearch, bounded LRU caching, and a
+ * balanced DuckDuckGo fallback.
  */
 export class WebSearchTool implements AgentTool<
   typeof webSearchInputSchema,
   WebSearchOutput
 > {
   /**
+   * Static tool name identifier exposed to the registry and model.
+   */
+  public static readonly toolName = "webSearch";
+
+  /**
    * Unique name of the tool in the agent registry.
    */
-  public readonly name = "webSearch";
+  public readonly name = WebSearchTool.toolName;
 
   /**
    * Detailed system instruction prompt describing the tool.
@@ -192,150 +261,91 @@ export class WebSearchTool implements AgentTool<
   public readonly inputSchema = webSearchInputSchema;
 
   /**
-   * In-memory cache time-to-live in milliseconds.
+   * Backing multi-provider web search engine.
    */
-  private readonly cacheTtlMs: number;
+  private readonly access: WebSearchAccess;
 
   /**
-   * Custom fetch function override.
-   */
-  private readonly fetchFn?: FetchFunction | typeof fetch | undefined;
-
-  /**
-   * Whether human-like timing jitter is enabled.
-   */
-  private readonly enableJitter: boolean;
-
-  /**
-   * In-memory response cache mapped by normalized query key.
-   */
-  private readonly cache = new Map<string, CachedSearchResult>();
-
-  /**
-   * Creates a new WebSearchTool instance with optional caching and fetch overrides.
+   * Creates a new {@link WebSearchTool} instance.
    *
-   * @param options - Configuration options for the search tool.
+   * @param options - Optional search engine and runtime overrides.
    */
   public constructor(options?: WebSearchToolOptions) {
-    this.cacheTtlMs = options?.cacheTtlMs ?? defaultCacheTtlMs;
-    this.fetchFn = options?.customFetch;
-    this.enableJitter = options?.enableJitter ?? true;
+    this.access =
+      options?.access ??
+      createWebSearchAccess({
+        cacheTtlMs: options?.cacheTtlMs,
+        fetchFn: options?.customFetch,
+        enableJitter: options?.enableJitter,
+        env: options?.env,
+        onWarning: options?.onWarning,
+      });
   }
 
   /**
-   * Generates a stable deterministic cache key from input parameters.
-   *
-   * @param parameters - Search input parameters.
-   * @returns Deterministic cache key string.
-   */
-  private getCacheKey(parameters: WebSearchInput): string {
-    return JSON.stringify({
-      q: parameters.query.trim().toLowerCase(),
-      limit: parameters.limit ?? 10,
-      offset: parameters.offset ?? 0,
-      time: parameters.time,
-      safeSearch: parameters.safeSearch,
-      region: parameters.region,
-      allowedDomains: parameters.allowedDomains
-        ? [...parameters.allowedDomains].sort()
-        : undefined,
-      blockedDomains: parameters.blockedDomains
-        ? [...parameters.blockedDomains].sort()
-        : undefined,
-    });
-  }
-
-  /**
-   * Executes the web search operation, respecting in-memory caching and fail-soft semantics.
+   * Executes the web search operation with fail-soft Markdown error handling.
    *
    * @param parameters - Validated search parameters.
-   * @param context - The execution context with abortSignal and credentials.
-   * @returns A promise resolving to the structured search output.
+   * @param context - Execution context carrying `abortSignal`.
+   * @returns Structured search output including formatted Markdown.
    */
   public async execute(
     parameters: WebSearchInput,
     context: ToolExecutionContext,
   ): Promise<WebSearchOutput> {
     const startTime = Date.now();
-    const cacheKey = this.getCacheKey(parameters);
-
-    const existing = this.cache.get(cacheKey);
-    if (existing && Date.now() - existing.timestamp < this.cacheTtlMs) {
-      return {
-        ...existing.output,
-        cached: true,
-        durationMs: Date.now() - startTime,
-      };
-    }
 
     try {
-      const searchResult = await executeDuckDuckGoSearch({
-        query: parameters.query,
-        limit: parameters.limit,
-        offset: parameters.offset,
-        time: parameters.time as SearchTimeFilter | undefined,
-        safeSearch: parameters.safeSearch as SafeSearchLevel | undefined,
-        region: parameters.region,
-        allowedDomains: parameters.allowedDomains,
-        blockedDomains: parameters.blockedDomains,
-        abortSignal: context.abortSignal,
-        customFetch: this.fetchFn,
-        enableJitter: this.enableJitter,
-      });
-
-      const outputData: Omit<WebSearchOutput, "cached" | "durationMs"> = {
-        query: searchResult.query,
-        results: searchResult.results,
-        totalResults: searchResult.totalResults,
-        offset: searchResult.offset,
-        ...(searchResult.nextOffset !== undefined
-          ? { nextOffset: searchResult.nextOffset }
-          : {}),
-        hasNextPage: searchResult.hasNextPage,
-        ...(searchResult.instantAnswer
-          ? { instantAnswer: searchResult.instantAnswer }
-          : {}),
-        content: searchResult.markdown,
-      };
-
-      this.cache.set(cacheKey, {
-        output: outputData,
-        timestamp: Date.now(),
-      });
+      const searchResult = await this.access.search(
+        {
+          query: parameters.query,
+          limit: parameters.limit,
+          offset: parameters.offset,
+          time: parameters.time as SearchTimeFilter | undefined,
+          allowedDomains: parameters.allowedDomains,
+          blockedDomains: parameters.blockedDomains,
+        },
+        context.abortSignal,
+      );
 
       return {
-        ...outputData,
-        cached: false,
-        durationMs: Date.now() - startTime,
+        ...searchResult,
+        content: formatResultsMarkdown(
+          searchResult.query,
+          searchResult.provider,
+          searchResult.results,
+          searchResult.offset,
+          searchResult.hasNextPage,
+          searchResult.nextOffset,
+          searchResult.instantAnswer,
+        ),
       };
     } catch (error) {
-      // Return structured fail-soft response rather than unhandled exception
       const errorMessage =
         error instanceof Error ? error.message : String(error);
-      const failSoftContent =
-        `## Web Search Error\n\n` +
-        `Failed to retrieve search results for "${parameters.query}": ${errorMessage}\n\n` +
-        `_Suggestion: You may try rewording the query, removing restrictive filters, or using webFetch if you have a specific URL._`;
 
       return {
         query: parameters.query,
         results: [],
         totalResults: 0,
-        offset: parameters.offset ?? 0,
+        offset: Math.max(0, Math.floor(parameters.offset ?? 0)),
         hasNextPage: false,
         cached: false,
-        durationMs: Date.now() - startTime,
-        content: failSoftContent,
+        durationMs: Math.max(0, Date.now() - startTime),
+        content:
+          `## Web Search Error\n\n` +
+          `Failed to retrieve search results for "${parameters.query}": ${errorMessage}\n\n` +
+          `_Suggestion: Try rewording the query, removing restrictive filters, or using \`webFetch\` if you already have a specific URL._`,
       };
     }
   }
 }
 
 /**
- * Factory helper function to create a configured WebSearchTool instance.
+ * Factory helper function to create a configured {@link WebSearchTool} instance.
  *
  * @param options - Optional configuration options for the search tool.
- * @returns An initialized WebSearchTool instance.
+ * @returns An initialized {@link WebSearchTool} instance.
  */
 export function createWebSearchTool(
   options?: WebSearchToolOptions,

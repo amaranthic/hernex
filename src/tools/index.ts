@@ -19,12 +19,18 @@ export * from "./InfoTool.js";
 export * from "./WebFetchTool.js";
 export * from "./WebSearchTool.js";
 export {
-  type DuckDuckGoSearchResultItem,
-  type DuckDuckGoInstantAnswer,
-  type DuckDuckGoSearchResult,
+  WebSearchAccess,
+  createWebSearchAccess,
+  type WebSearchAccessOptions,
+  type WebSearchFetch,
+  type WebSearchProviderId,
+  type WebSearchResultItem,
+  type WebSearchInstantAnswer,
+  type WebSearchQueryInput,
+  type WebSearchQueryOutput,
   type SearchTimeFilter,
-  type SafeSearchLevel,
   unwrapDuckDuckGoUrl,
   convertSnippetToMarkdown,
-} from "./internal/duckDuckGo.js";
+  extractDomainFromUrl,
+} from "./internal/webSearchAccess.js";
 export * from "../lsp/index.js";

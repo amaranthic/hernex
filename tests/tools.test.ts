@@ -1718,6 +1718,7 @@ describe("Built-in File & Shell Tools", () => {
       const tool = createWebSearchTool({
         customFetch: mockFetch,
         enableJitter: false,
+        env: { HERNEX_WEBSEARCH_PROVIDER: "duckduckgo" },
       });
 
       const context = {
@@ -1729,6 +1730,7 @@ describe("Built-in File & Shell Tools", () => {
       const result = await tool.execute({ query: "typescript" }, context);
 
       expect(result.query).toBe("typescript");
+      expect(result.provider).toBe("duckduckgo");
       expect(result.totalResults).toBe(2);
       expect(result.results[0]?.title).toBe(
         "TypeScript: JavaScript With Syntax For Types.",
@@ -1744,11 +1746,14 @@ describe("Built-in File & Shell Tools", () => {
       expect(result.instantAnswer?.heading).toBe("TypeScript");
       expect(result.instantAnswer?.source).toBe("Wikipedia");
 
-      // Verify Markdown content includes instant answer and results
-      expect(result.content).toContain('## Search Results for "typescript"');
+      // Verify Markdown content includes provider, instant answer, and results
+      expect(result.content).toContain(
+        '## Web Search Results for "typescript"',
+      );
+      expect(result.content).toContain("_Provider: duckduckgo");
       expect(result.content).toContain("### Instant Answer: TypeScript");
       expect(result.content).toContain(
-        "1. [TypeScript: JavaScript With Syntax For Types.](https://www.typescriptlang.org/)",
+        "1. **[TypeScript: JavaScript With Syntax For Types.](https://www.typescriptlang.org/)**",
       );
     });
 
@@ -1769,6 +1774,7 @@ describe("Built-in File & Shell Tools", () => {
       const tool = new WebSearchTool({
         customFetch: mockFetch,
         enableJitter: false,
+        env: { HERNEX_WEBSEARCH_PROVIDER: "duckduckgo" },
       });
 
       const context = {
@@ -1815,6 +1821,7 @@ describe("Built-in File & Shell Tools", () => {
       const tool = new WebSearchTool({
         customFetch: mockFetch,
         enableJitter: false,
+        env: { HERNEX_WEBSEARCH_PROVIDER: "duckduckgo" },
       });
 
       const context = {
@@ -1849,6 +1856,7 @@ describe("Built-in File & Shell Tools", () => {
         customFetch: mockFetch,
         cacheTtlMs: 60000,
         enableJitter: false,
+        env: { HERNEX_WEBSEARCH_PROVIDER: "duckduckgo" },
       });
 
       const context = {
@@ -1875,6 +1883,7 @@ describe("Built-in File & Shell Tools", () => {
       const tool = new WebSearchTool({
         customFetch: mockFailingFetch,
         enableJitter: false,
+        env: { HERNEX_WEBSEARCH_PROVIDER: "duckduckgo" },
       });
 
       const context = {
