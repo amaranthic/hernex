@@ -171,17 +171,17 @@ In auto mode, `WebSearchAccess` routes queries in this order:
 
 `WebSearchAccess` reads `options.env ?? process.env`:
 
-| Variable | Provider / Role |
-| :--- | :--- |
-| `HERNEX_WEBSEARCH_PROVIDER` | Optional provider pin (`auto` or any provider ID, including `duckduckgo`) |
-| `HERNEX_SEARXNG_URL` | Self-hosted SearXNG base URL |
-| `BRAVE_SEARCH_API_KEY` / `BRAVE_API_KEY` | Brave Search API key |
-| `SERPER_API_KEY` | Serper API key |
-| `TAVILY_API_KEY` | Tavily API key (optional; keyless fallback supported) |
-| `EXA_API_KEY` | Exa API key (optional; keyless fallback supported) |
-| `FIRECRAWL_API_KEY` | Firecrawl API key (optional; keyless fallback supported) |
-| `PARALLEL_API_KEY` | Parallel API key (optional; keyless fallback supported) |
-| `TINYFISH_API_KEY` | TinyFish API key (optional; keyless fallback supported) |
+| Variable                                 | Provider / Role                                                           |
+| :--------------------------------------- | :------------------------------------------------------------------------ |
+| `HERNEX_WEBSEARCH_PROVIDER`              | Optional provider pin (`auto` or any provider ID, including `duckduckgo`) |
+| `HERNEX_SEARXNG_URL`                     | Self-hosted SearXNG base URL                                              |
+| `BRAVE_SEARCH_API_KEY` / `BRAVE_API_KEY` | Brave Search API key                                                      |
+| `SERPER_API_KEY`                         | Serper API key                                                            |
+| `TAVILY_API_KEY`                         | Tavily API key (optional; keyless fallback supported)                     |
+| `EXA_API_KEY`                            | Exa API key (optional; keyless fallback supported)                        |
+| `FIRECRAWL_API_KEY`                      | Firecrawl API key (optional; keyless fallback supported)                  |
+| `PARALLEL_API_KEY`                       | Parallel API key (optional; keyless fallback supported)                   |
+| `TINYFISH_API_KEY`                       | TinyFish API key (optional; keyless fallback supported)                   |
 
 SafeSearch is **always enforced ON** across supporting providers (`searxng`: `safesearch=2`, `brave`: `safesearch=strict`, `serper`: `safe: "active"`, `duckduckgo`: `kp=1`).
 
@@ -202,17 +202,17 @@ All providers share one uniform input contract (no `region` or `safeSearch` para
 
 All limits are configurable on `WebSearchAccessOptions` and enforce UTF-8 byte-safe truncation (without splitting multi-byte characters):
 
-| Option | Default | Notes |
-| :--- | :--- | :--- |
-| `maxTitleBytes` | `512 B` | Per-result title limit (also bounds instant answer heading/source) |
-| `maxUrlBytes` | `2 KB` | Omits results whose URL exceeds this limit instead of truncating |
-| `maxDomainBytes` | `256 B` | Per-result hostname limit |
-| `maxSnippetBytes` | `32 KB` | Per-result snippet limit |
-| `maxInstantAnswerBytes` | `16 KB` | DuckDuckGo instant answer abstract limit (up to 10 related topics, `512 B` text each) |
-| `maxTotalOutputBytes` | `128 KB` | Aggregate budget across all result items in a single response |
-| `maxResponseBytes` | `512 KB` | Streaming raw HTTP/SSE body limit |
-| `cacheTtlMs` | `15 min` | LRU response cache TTL (`cacheMaxEntries`: `256`, `cacheMaxBytes`: `8 MB`) |
-| `requestTimeoutMs` | `25 s` | Per-search timeout combined with caller `abortSignal` |
+| Option                  | Default  | Notes                                                                                 |
+| :---------------------- | :------- | :------------------------------------------------------------------------------------ |
+| `maxTitleBytes`         | `512 B`  | Per-result title limit (also bounds instant answer heading/source)                    |
+| `maxUrlBytes`           | `2 KB`   | Omits results whose URL exceeds this limit instead of truncating                      |
+| `maxDomainBytes`        | `256 B`  | Per-result hostname limit                                                             |
+| `maxSnippetBytes`       | `32 KB`  | Per-result snippet limit                                                              |
+| `maxInstantAnswerBytes` | `16 KB`  | DuckDuckGo instant answer abstract limit (up to 10 related topics, `512 B` text each) |
+| `maxTotalOutputBytes`   | `128 KB` | Aggregate budget across all result items in a single response                         |
+| `maxResponseBytes`      | `512 KB` | Streaming raw HTTP/SSE body limit                                                     |
+| `cacheTtlMs`            | `15 min` | LRU response cache TTL (`cacheMaxEntries`: `256`, `cacheMaxBytes`: `8 MB`)            |
+| `requestTimeoutMs`      | `25 s`   | Per-search timeout combined with caller `abortSignal`                                 |
 
 ### 7.5 Output Contract
 

@@ -6,6 +6,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.9.5] - 2026-12-19
+
+### Summary
+
+Version `0.9.5` replaces the standalone DuckDuckGo-only search backend with a unified, production-grade multi-provider `WebSearchAccess` engine in `src/tools/internal/webSearchAccess.ts`. It supports keyed providers (`searxng`, `brave`, `serper`, `tavily`, `exa`, `firecrawl`, `parallel`, `tinyfish`), a shuffled keyless MCP/API pool, and a balanced DuckDuckGo HTML/Lite engine as the lowest fallback. SafeSearch is always enforced ON across supporting providers, the input schema is unified without `region` or `safeSearch`, and all result elements are bounded by UTF-8 byte-safe limits with a bounded LRU cache.
+
+### Added
+
+- `WebSearchAccess` class and `createWebSearchAccess` factory (`src/tools/internal/webSearchAccess.ts`) — multi-provider router with automatic failover, cooldown tracking, inline secret redaction, optional `onWarning` callback, and bounded LRU cache (`15 min` TTL, `256` entries, `8 MB`)
+- Provider routing order: configured keyed providers (`searxng` → `brave` → `serper` → `tavily` → `exa` → `firecrawl` → `parallel` → `tinyfish`) → shuffled keyless MCP/API pool (`exa`, `tavily`, `firecrawl`, `parallel`, `tinyfish`) → balanced `duckduckgo` fallback
+- Environment configuration via `options.env ?? process.env`: `HERNEX_WEBSEARCH_PROVIDER`, `HERNEX_SEARXNG_URL`, `BRAVE_SEARCH_API_KEY` / `BRAVE_API_KEY`, `SERPER_API_KEY`, `TAVILY_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY`, `TINYFISH_API_KEY`
+- Per-element UTF-8 byte-safe limits on `WebSearchAccessOptions`: `maxTitleBytes` (`512 B`), `maxUrlBytes` (`2 KB`, omitting oversized URLs), `maxDomainBytes` (`256 B`), `maxSnippetBytes` (`32 KB`), `maxInstantAnswerBytes` (`16 KB`), `maxTotalOutputBytes` (`128 KB`), and `maxResponseBytes` (`512 KB`)
+- Balanced DuckDuckGo fallback controls: 100–300 ms human-like jitter (overridable via `enableJitter`), anomaly/rate-limit/empty-result detection, 5-minute anomaly cooldown, and 60-second transient cooldown
+- MCP JSON-RPC 2.0 + SSE transport helper (with TinyFish session initialization handshake when keyed) and Exa text-block parser
+- `WebSearchTool.toolName = "webSearch"` static identifier and `provider` field on `WebSearchOutput`
+- Root and `src/tools/index.ts` exports for `WebSearchAccess`, `createWebSearchAccess`, `WebSearchAccessOptions`, `WebSearchFetch`, `WebSearchProviderId`, `WebSearchResultItem`, `WebSearchInstantAnswer`, `WebSearchQueryInput`, `WebSearchQueryOutput`, `SearchTimeFilter`, and `extractDomainFromUrl`
+
+### Changed
+
+- `WebSearchTool` refactored into a thin adapter over `WebSearchAccess` (removed duplicate unbounded cache); Markdown output now includes provider attribution and optional `publishedAt` dates
+- `webSearchDescription` in `src/tools/prompts.ts` updated for multi-provider routing and always-on SafeSearch
+- `docs/tools.md` section 7 rewritten to document routing, cooldowns, env configuration, uniform input parameters, per-element byte limits, caching, and output contract
+
+### Removed
+
+- `src/tools/internal/duckDuckGo.ts` — merged into `src/tools/internal/webSearchAccess.ts`
+- `region` and `safeSearch` parameters from `webSearchInputSchema` (SafeSearch is now always enforced ON)
+- `DuckDuckGoSearchResultItem`, `DuckDuckGoInstantAnswer`, `DuckDuckGoSearchResult`, and `SafeSearchLevel` exports replaced by unified `WebSearch*` types
+
+### Files Changed
+
+- `src/tools/internal/webSearchAccess.ts` (new) — unified multi-provider search engine with balanced DuckDuckGo fallback
+- `src/tools/internal/duckDuckGo.ts` (deleted) — merged into `webSearchAccess.ts`
+- `src/tools/WebSearchTool.ts` — thin adapter over `WebSearchAccess`
+- `src/tools/prompts.ts` — updated `webSearchDescription`
+- `src/tools/index.ts` — updated exports
+- `src/index.ts` — updated root exports
+- `docs/tools.md` — updated section 7 documentation
+- `tests/tools.test.ts` — updated `WebSearchTool` tests for unified contract
+- `package.json` — version `0.9.4` → `0.9.5`
+
+---
+
 ## [0.9.4] - 2026-12-07
 
 ### Summary
