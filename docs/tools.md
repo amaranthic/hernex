@@ -147,19 +147,47 @@ All outbound requests pass through [`ssrfGuard`](../src/tools/internal/ssrfGuard
 
 ---
 
-## 7. High-Reliability Web Search: `WebSearchTool`
+## 7. Multi-Provider Web Search: `WebSearchTool` & `WebSearchAccess`
 
-[`WebSearchTool`](../src/tools/WebSearchTool.ts) (`webSearch`) performs web searches via a native DuckDuckGo engine with automatic redirect unwrapping, HTML-to-Markdown snippet conversion via Turndown, pagination, time/region filtering, and 15-minute response caching.
+[`WebSearchTool`](../src/tools/WebSearchTool.ts) (`webSearch`) is a thin adapter over [`WebSearchAccess`](../src/tools/internal/webSearchAccess.ts), a production multi-provider search engine with automatic failover, per-provider cooldowns, always-on SafeSearch, inline secret redaction, per-element UTF-8 byte bounds, a bounded LRU cache, and a balanced DuckDuckGo HTML/Lite fallback.
 
-### 7.1 Architecture & Failover Strategy
+### 7.1 Routing Order & Failover Strategy
 
-- **Primary Provider**: Issues standard HTTP `GET` requests to `https://html.duckduckgo.com/html/` with realistic desktop/mobile User-Agents, HTTP standard navigation headers, and randomized human-like timing jitter (100–300ms).
-- **Automatic Fallback**: If the primary endpoint encounters rate limiting or an anomaly check, the engine seamlessly fails over to `https://lite.duckduckgo.com/lite/` so queries succeed without manual intervention.
-- **Zero Headless Browsers**: Operates entirely with lightweight HTTP `fetch`, avoiding the overhead, memory footprint, and bot-challenge vulnerabilities of headless browsers.
-- **Direct Link Unwrapping**: DuckDuckGo redirect URLs (`//duckduckgo.com/l/?uddg=...`) are automatically resolved and decoded to provide the agent with direct canonical target URLs.
-- **Instant Answers**: Concurrently queries `https://api.duckduckgo.com/` on first-page searches to retrieve Wikipedia abstracts, entity headings, and related topic links.
+In auto mode, `WebSearchAccess` routes queries in this order:
 
-### 7.2 Parameters & Input Schema
+1. **Configured keyed providers** (fixed priority): `searxng` → `brave` → `serper` → `tavily` → `exa` → `firecrawl` → `parallel` → `tinyfish`.
+2. **Shuffled keyless pool**: `exa`, `tavily`, `firecrawl`, `parallel`, `tinyfish` (supports direct JSON and MCP JSON-RPC 2.0 / SSE responses; keyed TinyFish performs the MCP session handshake).
+3. **Balanced DuckDuckGo fallback** (lowest priority): `html.duckduckgo.com` with failover to `lite.duckduckgo.com`, 100–300 ms human-like jitter (overridable via `enableJitter`), redirect unwrapping, Turndown Markdown conversion, and optional instant answers.
+
+**Cooldown & Error Semantics:**
+
+- `429`: honors `Retry-After` (seconds or HTTP date); defaults to 60 seconds.
+- `402` / `432` or MCP tool/JSON-RPC errors: 15-minute quota cooldown.
+- DuckDuckGo anomaly/challenge/rate-limit: 5-minute cooldown.
+- Transient failures, empty DuckDuckGo results, timeouts, or oversized responses: 60-second cooldown.
+- `401` / `403` on explicitly keyed providers: fails fast without masking invalid credentials; secrets are redacted via `redactSecrets`.
+
+### 7.2 Environment Configuration
+
+`WebSearchAccess` reads `options.env ?? process.env`:
+
+| Variable | Provider / Role |
+| :--- | :--- |
+| `HERNEX_WEBSEARCH_PROVIDER` | Optional provider pin (`auto` or any provider ID, including `duckduckgo`) |
+| `HERNEX_SEARXNG_URL` | Self-hosted SearXNG base URL |
+| `BRAVE_SEARCH_API_KEY` / `BRAVE_API_KEY` | Brave Search API key |
+| `SERPER_API_KEY` | Serper API key |
+| `TAVILY_API_KEY` | Tavily API key (optional; keyless fallback supported) |
+| `EXA_API_KEY` | Exa API key (optional; keyless fallback supported) |
+| `FIRECRAWL_API_KEY` | Firecrawl API key (optional; keyless fallback supported) |
+| `PARALLEL_API_KEY` | Parallel API key (optional; keyless fallback supported) |
+| `TINYFISH_API_KEY` | TinyFish API key (optional; keyless fallback supported) |
+
+SafeSearch is **always enforced ON** across supporting providers (`searxng`: `safesearch=2`, `brave`: `safesearch=strict`, `serper`: `safe: "active"`, `duckduckgo`: `kp=1`).
+
+### 7.3 Parameters & Input Schema
+
+All providers share one uniform input contract (no `region` or `safeSearch` parameters):
 
 | Parameter        | Type                                            | Default      | Description                                                                  |
 | :--------------- | :---------------------------------------------- | :----------- | :--------------------------------------------------------------------------- |
@@ -167,34 +195,54 @@ All outbound requests pass through [`ssrfGuard`](../src/tools/internal/ssrfGuard
 | `limit`          | `number` (1–25)                                 | `10`         | Maximum number of results to return.                                         |
 | `offset`         | `number`                                        | `0`          | Pagination offset index (e.g. `0` for page 1, `10` for page 2).              |
 | `time`           | `"all" \| "day" \| "week" \| "month" \| "year"` | `"all"`      | Filters results by publication date range.                                   |
-| `safeSearch`     | `"strict" \| "moderate" \| "off"`               | `"moderate"` | SafeSearch moderation level.                                                 |
-| `region`         | `string`                                        | `undefined`  | Geographic region / language code (e.g. `"us-en"`, `"uk-en"`, `"in-en"`).    |
 | `allowedDomains` | `string[]`                                      | `undefined`  | Restricts results strictly to the specified domains (e.g. `["github.com"]`). |
 | `blockedDomains` | `string[]`                                      | `undefined`  | Excludes results matching the specified domains.                             |
 
-### 7.3 Output Contract
+### 7.4 Per-Element Byte Limits & Caching
+
+All limits are configurable on `WebSearchAccessOptions` and enforce UTF-8 byte-safe truncation (without splitting multi-byte characters):
+
+| Option | Default | Notes |
+| :--- | :--- | :--- |
+| `maxTitleBytes` | `512 B` | Per-result title limit (also bounds instant answer heading/source) |
+| `maxUrlBytes` | `2 KB` | Omits results whose URL exceeds this limit instead of truncating |
+| `maxDomainBytes` | `256 B` | Per-result hostname limit |
+| `maxSnippetBytes` | `32 KB` | Per-result snippet limit |
+| `maxInstantAnswerBytes` | `16 KB` | DuckDuckGo instant answer abstract limit (up to 10 related topics, `512 B` text each) |
+| `maxTotalOutputBytes` | `128 KB` | Aggregate budget across all result items in a single response |
+| `maxResponseBytes` | `512 KB` | Streaming raw HTTP/SSE body limit |
+| `cacheTtlMs` | `15 min` | LRU response cache TTL (`cacheMaxEntries`: `256`, `cacheMaxBytes`: `8 MB`) |
+| `requestTimeoutMs` | `25 s` | Per-search timeout combined with caller `abortSignal` |
+
+### 7.5 Output Contract
 
 ```typescript
 interface WebSearchOutput {
   readonly query: string;
-  readonly results: readonly DuckDuckGoSearchResultItem[];
+  readonly provider?: WebSearchProviderId | undefined;
+  readonly results: readonly WebSearchResultItem[];
   readonly totalResults: number;
   readonly offset: number;
   readonly nextOffset?: number | undefined;
   readonly hasNextPage: boolean;
   readonly cached: boolean;
   readonly durationMs: number;
-  readonly instantAnswer?: DuckDuckGoInstantAnswer | undefined;
+  readonly instantAnswer?: WebSearchInstantAnswer | undefined;
   readonly content: string; // Pre-formatted Markdown representation
 }
 ```
 
-### 7.4 Example Usage
+### 7.6 Example Usage
 
 ```typescript
-import { createWebSearchTool } from "@amaranthic/hernex";
+import { createWebSearchAccess, createWebSearchTool } from "@amaranthic/hernex";
 
-const searchTool = createWebSearchTool();
+const access = createWebSearchAccess({
+  maxSnippetBytes: 32 * 1024,
+  onWarning: (message) => console.warn("[webSearch]", message),
+});
+
+const searchTool = createWebSearchTool({ access });
 
 const result = await searchTool.execute(
   {
@@ -206,7 +254,7 @@ const result = await searchTool.execute(
   context,
 );
 
-console.log(result.content); // Clean Turndown Markdown output
+console.log(result.provider, result.content);
 ```
 
 ---
